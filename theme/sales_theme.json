@@ -1,0 +1,20 @@
+{
+  "name": "Sales Analytics",
+  "dataColors": ["#1F5FA8", "#E07B39", "#5B6770", "#3D8B5A", "#8E6BB8", "#C9A227", "#2A9D9D", "#B5485D"],
+  "background": "#FFFFFF",
+  "foreground": "#1B2733",
+  "tableAccent": "#1F5FA8",
+  "good": "#3D8B5A",
+  "neutral": "#C9A227",
+  "bad": "#B5485D",
+  "maximum": "#1F5FA8",
+  "center": "#DCE6F2",
+  "minimum": "#F7FAFD",
+  "null": "#E5E7EB",
+  "textClasses": {
+    "callout": {"fontSize": 28, "fontFace": "Segoe UI Semibold", "color": "#1B2733"},
+    "title": {"fontSize": 12, "fontFace": "Segoe UI Semibold", "color": "#1B2733"},
+    "header": {"fontSize": 12, "fontFace": "Segoe UI Semibold", "color": "#1B2733"},
+    "label": {"fontSize": 10, "fontFace": "Segoe UI", "color": "#5B6770"}
+  }
+}

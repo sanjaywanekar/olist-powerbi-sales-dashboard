@@ -1,0 +1,46 @@
+{
+  "totals": {
+    "first_order_date": "2017-01-05",
+    "last_order_date": "2018-08-29",
+    "orders": 97905,
+    "items_sold": 111752,
+    "customers": 94703,
+    "revenue": 13449529.68,
+    "freight": 2234177.06,
+    "average_order_value": 137.37,
+    "revenue_by_year": {
+      "2017": 6108492.27,
+      "2018": 7341037.41
+    },
+    "revenue_best_month": {
+      "month": "2017-11",
+      "revenue": 1003862.14
+    },
+    "like_for_like_yoy": {
+      "current_ytd": 7341037.41,
+      "last_year_same_days": 3029323.13,
+      "growth": 1.4233
+    },
+    "new_customers": 94703,
+    "repeat_customers_2plus_orders": 2874,
+    "repeat_rate": 0.0303,
+    "avg_review_score": 4.118,
+    "on_time_delivery_rate": 0.9187,
+    "top_categories_by_revenue": {
+      "Health Beauty": 1251145.54,
+      "Watches Gifts": 1194824.97,
+      "Bed Bath Table": 1035485.07,
+      "Sports Leisure": 977728.77,
+      "Computers Accessories": 902922.7
+    }
+  },
+  "prep_log": {
+    "orders_in_raw_file": 99441,
+    "dropped_canceled_or_unavailable": 1234,
+    "dropped_orders_without_items": 8,
+    "dropped_outside_date_window": 294,
+    "delivery_dates_before_purchase_set_blank": 0,
+    "kept_orders": 97905,
+    "kept_items": 111752
+  }
+}

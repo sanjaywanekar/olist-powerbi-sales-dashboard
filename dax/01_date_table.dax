@@ -1,0 +1,27 @@
+
+dim_date =
+// =====================================================================================================
+// DATE TABLE  (Modeling > New table, then paste this)
+// Why: time-intelligence functions (SAMEPERIODLASTYEAR, TOTALYTD, DATEADD ...) only work on a proper date
+// table: one row per day with no gaps. Build it once and relate both fact tables to it.
+// After pasting:
+//   1. Table tools > Mark as date table > choose the [Date] column.
+//   2. Select [Month] and set Column tools > Sort by column > [Month Number]  (otherwise months sort A-Z).
+//   3. Select [Weekday] and sort by [Weekday Number].
+//   4. Set [Month Start] format to "mmm yyyy" (it is a real date, so it sorts correctly on charts).
+// =====================================================================================================
+
+VAR FirstDay = DATE ( YEAR ( MIN ( fact_orders[order_date] ) ), 1, 1 )
+VAR LastDay  = DATE ( YEAR ( MAX ( fact_orders[order_date] ) ), 12, 31 )
+RETURN
+    ADDCOLUMNS (
+        CALENDAR ( FirstDay, LastDay ),
+        "Year", YEAR ( [Date] ),
+        "Quarter", "Q" & QUARTER ( [Date] ),
+        "Month Number", MONTH ( [Date] ),
+        "Month", FORMAT ( [Date], "MMM" ),
+        "Month Start", DATE ( YEAR ( [Date] ), MONTH ( [Date] ), 1 ),
+        "Year-Month", FORMAT ( [Date], "YYYY-MM" ),
+        "Weekday Number", WEEKDAY ( [Date], 2 ),
+        "Weekday", FORMAT ( [Date], "ddd" )
+    )

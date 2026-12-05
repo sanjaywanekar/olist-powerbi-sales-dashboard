@@ -1,0 +1,169 @@
+// =====================================================================================================
+// MEASURES  (Home > New measure, one at a time; paste each block, then set the format shown in the comment)
+// Tip: create an empty table called "_Measures" (Home > Enter data, no rows needed) and put the measures
+// there, so they are easy to find. Use the "Display folder" box in Model view to group them as below.
+//
+// Tables used
+//   fact_items   one row per order item      price, freight_value, order_id, customer_key, product_id, order_date
+//   fact_orders  one row per order           customer_key, order_date, review_score, delivery_days,
+//                                            delivered_late (1 late, 0 on time, blank = not delivered),
+//                                            is_first_order, cohort_month, months_since_first
+//   dim_customer one row per real customer   state, state_name, order_count
+//   dim_product  one row per product         category
+//   dim_date     one row per day             Date, Year, Month, Month Start ...
+// =====================================================================================================
+
+
+// ------------------------------------------------------------------ 1. Sales  (folder: 1 Sales)
+// Format: Currency, "R$" #,##0
+Revenue = SUM ( fact_items[price] )
+
+// Format: Currency, "R$" #,##0
+Freight = SUM ( fact_items[freight_value] )
+
+// Format: whole number
+Orders = DISTINCTCOUNT ( fact_items[order_id] )
+
+// Format: whole number
+Items Sold = COUNTROWS ( fact_items )
+
+// Average order value. DIVIDE returns blank instead of an error when Orders is 0.  Format: "R$" #,##0.00
+AOV = DIVIDE ( [Revenue], [Orders] )
+
+// Format: percentage 0.0%
+Freight % of Revenue = DIVIDE ( [Freight], [Revenue] )
+
+
+// ------------------------------------------------------------------ 2. Time intelligence  (folder: 2 Time)
+// The last day that has data. ALL(fact_items) ignores slicers, so it never moves.
+Last Data Date = CALCULATE ( MAX ( fact_items[order_date] ), ALL ( fact_items ) )
+
+First Data Date = CALCULATE ( MIN ( fact_items[order_date] ), ALL ( fact_items ) )
+
+// Same period last year, but only up to the same calendar day as the last day of data.
+// Why the extra filter: the data stops on 2018-08-31. Without it, "2018" would be compared with ALL of 2017
+// (12 months against 8) and the growth would look like a collapse.
+// Format: "R$" #,##0
+Revenue LY =
+VAR CutOff = EDATE ( [Last Data Date], -12 )
+RETURN
+    CALCULATE (
+        [Revenue],
+        SAMEPERIODLASTYEAR ( dim_date[Date] ),
+        dim_date[Date] <= CutOff
+    )
+
+// Blank for 2017 (there is no 2016 in the data window) instead of a fake number.  Format: +0.0%;-0.0%
+Revenue YoY % = DIVIDE ( [Revenue] - [Revenue LY], [Revenue LY] )
+
+// Format: "R$" #,##0
+Revenue Prev Month = CALCULATE ( [Revenue], DATEADD ( dim_date[Date], -1, MONTH ) )
+
+// Use only on a monthly axis (on a year it would shift by one month).  Format: +0.0%;-0.0%
+Revenue MoM % = DIVIDE ( [Revenue] - [Revenue Prev Month], [Revenue Prev Month] )
+
+// Year to date. Months with no data yet (after Last Data Date) return blank so lines stop where the data stops.
+Revenue YTD =
+IF (
+    MIN ( dim_date[Date] ) > [Last Data Date],
+    BLANK (),
+    TOTALYTD ( [Revenue], dim_date[Date] )
+)
+
+Revenue YTD LY =
+IF (
+    MIN ( dim_date[Date] ) > [Last Data Date],
+    BLANK (),
+    CALCULATE ( TOTALYTD ( [Revenue], dim_date[Date] ), SAMEPERIODLASTYEAR ( dim_date[Date] ) )
+)
+
+// Running total over the whole period: sum of revenue from the first day up to the last day in the current
+// cell. ALL(dim_date) removes the year/month filter so earlier months are included.
+Revenue Running Total =
+VAR MaxDate = MAX ( dim_date[Date] )
+RETURN
+    IF (
+        MIN ( dim_date[Date] ) > [Last Data Date],
+        BLANK (),
+        CALCULATE ( [Revenue], FILTER ( ALL ( dim_date ), dim_date[Date] <= MaxDate ) )
+    )
+
+// Average of the last 3 months (this month and the 2 before). Blank until 3 months of data exist.
+Revenue 3M Average =
+VAR Last3M = CALCULATE ( [Revenue], DATESINPERIOD ( dim_date[Date], MAX ( dim_date[Date] ), -3, MONTH ) )
+RETURN
+    IF (
+        MIN ( dim_date[Date] ) > [Last Data Date] || MAX ( dim_date[Date] ) <= EOMONTH ( [First Data Date], 1 ),
+        BLANK (),
+        DIVIDE ( Last3M, 3 )
+    )
+
+
+// ------------------------------------------------------------------ 3. Customers  (folder: 3 Customers)
+// Distinct real customers who placed an order in the current filter context. Format: whole number
+Customers = DISTINCTCOUNT ( fact_orders[customer_key] )
+
+// Customers whose FIRST order (inside the data window) is in this period.
+New Customers = CALCULATE ( DISTINCTCOUNT ( fact_orders[customer_key] ), fact_orders[is_first_order] = 1 )
+
+// Customers who ordered in this period but had already ordered before.
+Returning Customers = [Customers] - [New Customers]
+
+// Format: 0.0%
+Returning Share = DIVIDE ( [Returning Customers], [Customers] )
+
+// Lifetime view (does not change with the date slicer): customers with 2 or more orders in the window.
+Repeat Customers = CALCULATE ( COUNTROWS ( dim_customer ), dim_customer[order_count] >= 2 )
+
+// Format: 0.0%
+Repeat Rate = DIVIDE ( [Repeat Customers], COUNTROWS ( dim_customer ) )
+
+// Format: "R$" #,##0.00.  Note: product slicers do not reach fact_orders, so do not combine with a category filter.
+Revenue per Customer = DIVIDE ( [Revenue], [Customers] )
+
+
+// ------------------------------------------------------------------ 4. Cohort retention  (folder: 4 Retention)
+// Used in a matrix: rows = fact_orders[cohort_month], columns = fact_orders[months_since_first].
+// Cohort Size = customers whose first order was in the row's cohort month. Setting months_since_first = 0 inside
+// CALCULATE overrides the column filter of the matrix, so every cell divides by the same cohort size.
+Cohort Size = CALCULATE ( DISTINCTCOUNT ( fact_orders[customer_key] ), fact_orders[months_since_first] = 0 )
+
+// Share of the cohort that ordered again N months later. Month 0 is always 100%.  Format: 0.0%
+Retention % = DIVIDE ( [Customers], [Cohort Size] )
+
+
+// ------------------------------------------------------------------ 5. Products  (folder: 5 Products)
+// Share of the revenue currently shown (respects slicers, ignores the row's own category).  Format: 0.0%
+Revenue Share % = DIVIDE ( [Revenue], CALCULATE ( [Revenue], ALLSELECTED ( dim_product ) ) )
+
+// 1 = best-selling category among those shown.
+Category Rank = RANKX ( ALLSELECTED ( dim_product[category] ), [Revenue], , DESC, DENSE )
+
+// Pareto line: share of total revenue made by this category AND all bigger ones.  Format: 0%
+Cumulative Revenue Share % =
+VAR CurrentRevenue = [Revenue]
+VAR Categories = ALLSELECTED ( dim_product[category] )
+VAR TotalRevenue = SUMX ( Categories, [Revenue] )
+RETURN
+    DIVIDE (
+        SUMX ( FILTER ( Categories, [Revenue] >= CurrentRevenue ), [Revenue] ),
+        TotalRevenue
+    )
+
+
+// ------------------------------------------------------------------ 6. Service quality  (folder: 6 Service)
+// Format: 0.00
+Avg Review Score = AVERAGE ( fact_orders[review_score] )
+
+// Format: 0.0
+Avg Delivery Days = AVERAGE ( fact_orders[delivery_days] )
+
+// delivered_late is 1 (late), 0 (on time) or blank (no delivery date). SUM counts the 1s and COUNT counts the
+// non-blank values, so undelivered orders are ignored. (Do NOT write "delivered_late = 0": in DAX a blank
+// equals 0, so undelivered orders would be counted as on time.)  Format: 0.0%
+On-Time Delivery % = 1 - DIVIDE ( SUM ( fact_orders[delivered_late] ), COUNT ( fact_orders[delivered_late] ) )
+
+
+// ------------------------------------------------------------------ 7. Helpers for titles  (folder: 7 Helpers)
+// Dynamic subtitle for the report header. Put it in a card or in a visual title (fx).
+Data Range Text = "Orders from " & FORMAT ( [First Data Date], "d mmm yyyy" ) & " to " & FORMAT ( [Last Data Date], "d mmm yyyy" )
